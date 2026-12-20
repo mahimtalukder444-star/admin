@@ -263,6 +263,11 @@ main{padding:18px}
 .game-mult-save{padding:5px 10px;border-radius:8px;font-size:12px;font-weight:900;background:var(--grad-orange);color:#fff}
 .game-mult-badge{font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;margin-left:auto;background:rgba(46,230,168,.16);color:var(--green);border:1px solid rgba(46,230,168,.35)}
 .game-mult-badge.fixed{background:rgba(255,162,0,.22);color:var(--gold);border-color:rgba(255,210,63,.45)}
+.game-name-row{display:flex;align-items:center;gap:6px;width:100%}
+.game-name-row input{flex:1;min-width:0;background:rgba(0,0,0,.42);border:1px solid rgba(255,255,255,.18);border-radius:8px;color:#fff;font-size:12.5px;font-weight:700;padding:5px 8px;outline:none}
+.game-name-row input:focus{border-color:var(--gold)}
+.game-name-save{padding:5px 10px;border-radius:8px;font-size:12px;font-weight:900;background:rgba(46,230,168,.2);color:var(--green);border:1px solid rgba(46,230,168,.4)}
+.game-name-reset{padding:5px 8px;border-radius:8px;font-size:11.5px;font-weight:800;background:rgba(255,93,115,.16);color:var(--red);border:1px solid rgba(255,93,115,.35)}
 .game-meta{flex:1;min-width:0}
 .game-meta b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .game-meta span{font-size:12px;color:var(--muted)}
@@ -581,7 +586,7 @@ th{color:var(--gold);font-size:12.5px;letter-spacing:.4px}
         </div>
         <div class="toolbar">
           <label for="dailyBonusInput" style="font-weight:700;color:#d9f2e9">প্রতিদিনের বোনাস কয়েন:</label>
-          <input id="dailyBonusInput" type="number" class="search-in" min="0" step="10" value="500" style="min-width:140px" />
+          <input id="dailyBonusInput" type="number" class="search-in" min="0" step="1" value="500" style="min-width:140px" />
           <button class="btn-sm orange" id="saveDailyBonusBtn">সেভ করুন</button>
         </div>
       </div>
@@ -1159,18 +1164,26 @@ function renderGames(){
   });
   $("gameGrid").innerHTML = list.map(function(g){
     var on = isGameOn(g.id);
-    var customImg = gameControls[g.id] && gameControls[g.id].image ? String(gameControls[g.id].image) : "";
+    var ctrl = gameControls[g.id] || {};
+    var customImg = ctrl.image ? String(ctrl.image) : "";
+    var customName = ctrl.name ? String(ctrl.name).trim() : "";
+    var showName = customName || g.name;
     var thumbHTML = customImg
-      ? '<img src="'+customImg+'" alt="'+esc(g.name)+'" />'
+      ? '<img src="'+customImg+'" alt="'+esc(showName)+'" />'
       : g.emo;
     return '<div class="game-item'+(on?'':' off')+'">'+
       '<div class="game-top">'+
         '<div class="game-emo">'+thumbHTML+'</div>'+
-        '<div class="game-meta"><b>'+esc(g.name)+'</b><span>'+esc(g.cat)+' • '+esc(g.id)+'</span></div>'+
+        '<div class="game-meta"><b>'+esc(showName)+'</b><span>'+esc(g.cat)+' • '+esc(g.id)+'</span></div>'+
         '<label class="switch" title="চালু/বন্ধ">'+
           '<input type="checkbox" data-toggle-game="'+esc(g.id)+'" '+(on?'checked':'')+'>'+
           '<span class="slider"></span>'+
         '</label>'+
+      '</div>'+
+      '<div class="game-name-row">'+
+        '<input type="text" data-name-val="'+esc(g.id)+'" value="'+esc(showName)+'" placeholder="গেমের নাম (বাংলা/English)" />'+
+        '<button type="button" class="game-name-save" data-name-save="'+esc(g.id)+'">নাম সেভ</button>'+
+        (customName ? '<button type="button" class="game-name-reset" data-name-reset="'+esc(g.id)+'" title="আগের নাম">↺</button>' : '')+
       '</div>'+
       '<div class="game-actions">'+
         '<button type="button" class="game-img-btn" data-upload-img="'+esc(g.id)+'">🖼️ ছবি/থিম আপলোড</button>'+
@@ -1607,6 +1620,34 @@ function setGameMultiplier(id, mode, rawVal){
   renderAll();
 }
 
+function setGameName(id, rawName){
+  var clean = String(rawName || "").trim();
+  var prev = gameControls[id] || { enabled: true };
+  var next = Object.assign({}, prev, { updatedAt: Date.now() });
+  if(clean){
+    next.name = clean;
+  }else{
+    delete next.name;
+  }
+  gameControls[id] = next;
+
+  if(fbReady && db){
+    var payload = {
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      name: clean ? clean : firebase.firestore.FieldValue.delete()
+    };
+    db.collection("gameControls").doc(id).set(payload, { merge: true })
+      .then(function(){
+        toast(clean ? "✅ গেমের নতুন নাম ইউজার প্যানেলে আপডেট হয়েছে!" : "↺ গেমের ডিফল্ট নাম ফিরিয়ে আনা হয়েছে।");
+      })
+      .catch(function(e){ toast("ত্রুটি: " + e.message); });
+  }else{
+    store.set("gameControls", gameControls);
+    toast(clean ? "✅ গেমের নতুন নাম সেভ হয়েছে!" : "↺ গেমের ডিফল্ট নাম ফিরিয়ে আনা হয়েছে।");
+  }
+  renderAll();
+}
+
 function setGameImage(id, dataUrl){
   var prev = gameControls[id] || { enabled: true };
   var next = Object.assign({}, prev, { updatedAt: Date.now() });
@@ -1694,6 +1735,20 @@ $("gameGrid").addEventListener("click", function(e){
   var rsBtn = e.target.closest("[data-reset-img]");
   if(rsBtn){
     setGameImage(rsBtn.getAttribute("data-reset-img"), null);
+    return;
+  }
+  var nsBtn = e.target.closest("[data-name-save]");
+  if(nsBtn){
+    var gid = nsBtn.getAttribute("data-name-save");
+    var inp = $("gameGrid").querySelector('[data-name-val="'+gid+'"]');
+    var val = inp ? inp.value.trim() : "";
+    if(!val){ toast("গেমের নাম খালি রাখা যাবে না।"); return; }
+    setGameName(gid, val);
+    return;
+  }
+  var nrBtn = e.target.closest("[data-name-reset]");
+  if(nrBtn){
+    setGameName(nrBtn.getAttribute("data-name-reset"), "");
     return;
   }
   var mvBtn = e.target.closest("[data-mult-save]");
