@@ -353,6 +353,7 @@ th{color:var(--gold);font-size:12.5px;letter-spacing:.4px}
   <nav class="tabs" id="tabBar">
     <button data-pane="overview" class="on">📊 ড্যাশবোর্ড</button>
     <button data-pane="deposits">💰 ডিপোজিট <span class="tab-badge" id="depPendingBadge">0</span></button>
+    <button data-pane="withdraws">💸 উইথড্র <span class="tab-badge" id="wdPendingBadge">0</span></button>
     <button data-pane="games">🎮 গেম কন্ট্রোল</button>
     <button data-pane="users">👥 ইউজার ও ID</button>
     <button data-pane="prizes">🎁 বোনাস ও প্রাইজ</button>
@@ -366,6 +367,7 @@ th{color:var(--gold);font-size:12.5px;letter-spacing:.4px}
       <div class="kpis">
         <div class="kpi"><div class="lb">মোট ইউজার</div><div class="vl green" id="kpiUsers">0</div></div>
         <div class="kpi"><div class="lb">অপেক্ষমাণ ডিপোজিট</div><div class="vl red" id="kpiPendingDep">0</div></div>
+        <div class="kpi"><div class="lb">অপেক্ষমাণ উইথড্র</div><div class="vl red" id="kpiPendingWd">0</div></div>
         <div class="kpi"><div class="lb">চালু গেম</div><div class="vl" id="kpiActiveGames">0 / 0</div></div>
         <div class="kpi"><div class="lb">মোট কয়েন ব্যালেন্স</div><div class="vl" id="kpiCoins">0</div></div>
         <div class="kpi"><div class="lb">মোট নোটিফিকেশন</div><div class="vl green" id="kpiNotifs">0</div></div>
@@ -445,9 +447,15 @@ th{color:var(--gold);font-size:12.5px;letter-spacing:.4px}
             </div>
           </div>
 
-          <div class="field" style="max-width:260px">
-            <label for="minDepInput">সর্বনিম্ন ডিপোজিট (৳)</label>
-            <input id="minDepInput" type="number" min="1" step="1" value="100" required />
+          <div style="display:flex;gap:12px;flex-wrap:wrap">
+            <div class="field" style="min-width:180px;flex:1;max-width:260px">
+              <label for="minDepInput">সর্বনিম্ন ডিপোজিট (৳)</label>
+              <input id="minDepInput" type="number" min="1" step="1" value="100" required />
+            </div>
+            <div class="field" style="min-width:180px;flex:1;max-width:260px">
+              <label for="minWdInput">সর্বনিম্ন উইথড্র (৳)</label>
+              <input id="minWdInput" type="number" min="1" step="1" value="100" required />
+            </div>
           </div>
 
           <div class="dep-preview" id="depLivePreview">
@@ -486,6 +494,38 @@ th{color:var(--gold);font-size:12.5px;letter-spacing:.4px}
               </tr>
             </thead>
             <tbody id="depositsTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Withdraw Requests -->
+    <div class="pane" id="pane-withdraws">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>💸 উইথড্র রিকোয়েস্ট তালিকা</h2>
+          <div class="toolbar" id="wdFilterBar">
+            <button type="button" class="btn-sm on" data-wd-filter="all">সব</button>
+            <button type="button" class="btn-sm" data-wd-filter="pending">অপেক্ষমাণ</button>
+            <button type="button" class="btn-sm" data-wd-filter="approved">পেমেন্ট সম্পন্ন</button>
+            <button type="button" class="btn-sm" data-wd-filter="rejected">বাতিল (রিফান্ড)</button>
+          </div>
+        </div>
+        <p style="font-size:13px;color:var(--muted);margin:0 0 12px">ইউজার রিকোয়েস্ট পাঠানোর সাথে সাথেই ব্যালেন্স কেটে নেওয়া হয়। <b>বাতিল (রিফান্ড)</b> করলে কয়েন অটোমেটিক ইউজারের ব্যালেন্সে ফেরত যাবে।</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ইউজার ID ও নাম</th>
+                <th>মাধ্যম</th>
+                <th>পরিমাণ</th>
+                <th>রিসিভিং নম্বর</th>
+                <th>সময়</th>
+                <th>স্ট্যাটাস</th>
+                <th>অ্যাকশন</th>
+              </tr>
+            </thead>
+            <tbody id="withdrawsTbody"></tbody>
           </table>
         </div>
       </div>
@@ -757,11 +797,14 @@ var winLogs = [];
 var supportMsgs = [];
 var depositRequests = [];
 var depFilter = "all";
+var withdrawRequests = [];
+var wdFilter = "all";
 var paymentSettings = {
   bkashNumber: "", bkashType: "সেন্ড মানি",
   nagadNumber: "", nagadType: "ক্যাশআউট (এজেন্ট)",
   rocketNumber: "", rocketType: "সেন্ড মানি",
-  minDeposit: 100
+  minDeposit: 100,
+  minWithdraw: 100
 };
 function methodBn(m){
   if(m === "Nagad") return "নগদ";
@@ -809,6 +852,7 @@ function syncPaymentForm(){
   if($("rocketNumInput")) $("rocketNumInput").value = paymentSettings.rocketNumber || "";
   if($("rocketTypeSelect")) $("rocketTypeSelect").value = paymentSettings.rocketType || "সেন্ড মানি";
   if($("minDepInput")) $("minDepInput").value = paymentSettings.minDeposit || 100;
+  if($("minWdInput")) $("minWdInput").value = paymentSettings.minWithdraw || 100;
   updatePaymentPreview();
 }
 
@@ -833,6 +877,8 @@ function loadLocalData(){
   supportMsgs = store.get("supportMessages", []);
   depositRequests = store.get("depositRequests", []);
   depositRequests.sort(function(a,b){ return (Number(b.timeMs)||0) - (Number(a.timeMs)||0); });
+  withdrawRequests = store.get("withdrawRequests", []);
+  withdrawRequests.sort(function(a,b){ return (Number(b.timeMs)||0) - (Number(a.timeMs)||0); });
 
   var settings = store.get("settings", {});
   dailyBonus = Number(settings.dailyBonus) >= 0 && settings.dailyBonus !== undefined ? Number(settings.dailyBonus) : 500;
@@ -849,6 +895,7 @@ function loadLocalData(){
   paymentSettings.rocketNumber = settings.rocketNumber !== undefined ? String(settings.rocketNumber || "").trim() : "01912345678-9";
   paymentSettings.rocketType = settings.rocketType !== undefined ? String(settings.rocketType || "সেন্ড মানি").trim() : "সেন্ড মানি";
   paymentSettings.minDeposit = settings.minDeposit !== undefined ? Math.max(1, Number(settings.minDeposit || 100)) : 100;
+  paymentSettings.minWithdraw = settings.minWithdraw !== undefined ? Math.max(1, Number(settings.minWithdraw || 100)) : 100;
   syncPaymentForm();
   renderAll();
 }
@@ -885,6 +932,7 @@ function startListeners(){
         paymentSettings.rocketNumber = String(d.rocketNumber || "").trim();
         paymentSettings.rocketType = String(d.rocketType || "সেন্ড মানি").trim();
         paymentSettings.minDeposit = Math.max(1, Number(d.minDeposit || 100));
+        paymentSettings.minWithdraw = Math.max(1, Number(d.minWithdraw || 100));
         syncPaymentForm();
       }
     }, function(){});
@@ -897,6 +945,17 @@ function startListeners(){
         depositRequests.push(d);
       });
       depositRequests.sort(function(a,b){ return (Number(b.timeMs)||0) - (Number(a.timeMs)||0); });
+      renderAll();
+    }, function(){});
+
+    db.collection("withdrawRequests").onSnapshot(function(snap){
+      withdrawRequests = [];
+      snap.forEach(function(doc){
+        var d = doc.data();
+        d._id = doc.id;
+        withdrawRequests.push(d);
+      });
+      withdrawRequests.sort(function(a,b){ return (Number(b.timeMs)||0) - (Number(a.timeMs)||0); });
       renderAll();
     }, function(){});
 
@@ -961,13 +1020,18 @@ function isGameOn(id){
 function getPendingDepositsCount(){
   return depositRequests.filter(function(r){ return String(r.status||"pending").toLowerCase() === "pending"; }).length;
 }
+function getPendingWithdrawsCount(){
+  return withdrawRequests.filter(function(r){ return String(r.status||"pending").toLowerCase() === "pending"; }).length;
+}
 
 function renderKPIs(){
   var active = GAMES.filter(function(g){ return isGameOn(g.id); }).length;
   var totalCoins = usersList.reduce(function(sum,u){ return sum + (Number(u.balance)||0); }, 0);
   var pendingDep = getPendingDepositsCount();
+  var pendingWd = getPendingWithdrawsCount();
   $("kpiUsers").textContent = fmt(usersList.length);
   $("kpiPendingDep").textContent = fmt(pendingDep);
+  if($("kpiPendingWd")) $("kpiPendingWd").textContent = fmt(pendingWd);
   $("kpiActiveGames").textContent = active + " / " + GAMES.length;
   $("kpiCoins").textContent = fmt(totalCoins);
   $("kpiNotifs").textContent = fmt(notifsList.length);
@@ -977,6 +1041,43 @@ function renderKPIs(){
     tb.textContent = pendingDep;
     tb.classList.toggle("show", pendingDep > 0);
   }
+  var wb = $("wdPendingBadge");
+  if(wb){
+    wb.textContent = pendingWd;
+    wb.classList.toggle("show", pendingWd > 0);
+  }
+}
+
+function renderWithdraws(){
+  var tb = $("withdrawsTbody");
+  if(!tb) return;
+  var list = withdrawRequests.filter(function(r){
+    var s = String(r.status || "pending").toLowerCase();
+    return wdFilter === "all" || s === wdFilter;
+  });
+  if(!list.length){
+    tb.innerHTML = '<tr><td colspan="7" style="color:var(--muted)">এই ক্যাটাগরিতে কোনো উইথড্র রিকোয়েস্ট নেই।</td></tr>';
+    return;
+  }
+  tb.innerHTML = list.map(function(r){
+    var st = String(r.status || "pending").toLowerCase();
+    var mKey = (r.method === "Nagad" || r.method === "Rocket") ? r.method : "bKash";
+    var actions = st === "pending"
+      ? '<div class="toolbar">'+
+          '<button type="button" class="btn-sm green" data-wd-approve="'+esc(r._id)+'">✅ সম্পন্ন</button>'+
+          '<button type="button" class="btn-sm red" data-wd-reject="'+esc(r._id)+'">❌ বাতিল (রিফান্ড)</button>'+
+        '</div>'
+      : '<span style="color:var(--muted);font-size:12.5px">সম্পন্ন</span>';
+    return '<tr>'+
+      '<td><span class="uid-chip">'+esc(r.uid)+'</span><br><small style="color:var(--muted)">'+esc(r.name||r.email||"")+'</small></td>'+
+      '<td><span class="method-pill '+mKey+'">'+methodBn(mKey)+'</span></td>'+
+      '<td class="bal-val">🪙 '+fmt(r.amount)+'৳</td>'+
+      '<td><span class="uid-chip">'+esc(r.accountNumber||"—")+'</span> <button type="button" class="btn-sm" data-copy-num="'+esc(r.accountNumber||"")+'">কপি</button></td>'+
+      '<td>'+esc(r.timeText||"এইমাত্র")+'</td>'+
+      '<td>'+statusPillHTML(st)+'</td>'+
+      '<td>'+actions+'</td>'+
+    '</tr>';
+  }).join("");
 }
 
 function statusPillHTML(st){
@@ -1170,6 +1271,7 @@ function renderAll(){
   renderKPIs();
   renderRecentDeposits();
   renderDeposits();
+  renderWithdraws();
   renderRecentUsers();
   renderGames();
   renderUsers();
@@ -1188,12 +1290,14 @@ $("paymentSettingsForm").addEventListener("submit", function(e){
   var rNum = $("rocketNumInput").value.trim();
   var rType = $("rocketTypeSelect").value;
   var minDep = Math.max(1, Math.round(Number($("minDepInput").value) || 100));
+  var minWd = Math.max(1, Math.round(Number($("minWdInput").value) || 100));
 
   paymentSettings = {
     bkashNumber: bNum, bkashType: bType,
     nagadNumber: nNum, nagadType: nType,
     rocketNumber: rNum, rocketType: rType,
-    minDeposit: minDep
+    minDeposit: minDep,
+    minWithdraw: minWd
   };
   updatePaymentPreview();
 
@@ -1203,9 +1307,10 @@ $("paymentSettingsForm").addEventListener("submit", function(e){
       nagadNumber: nNum, nagadType: nType,
       rocketNumber: rNum, rocketType: rType,
       minDeposit: minDep,
+      minWithdraw: minWd,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true }).then(function(){
-      toast("✅ বিকাশ, নগদ ও রকেট সেটিংস ইউজার প্যানেলে আপডেট হয়েছে!");
+      toast("✅ পেমেন্ট সেটিংস ইউজার প্যানেলে আপডেট হয়েছে!");
     }).catch(function(err){ toast("ত্রুটি: " + err.message); });
   }else{
     var s = store.get("settings", {});
@@ -1213,8 +1318,9 @@ $("paymentSettingsForm").addEventListener("submit", function(e){
     s.nagadNumber = nNum; s.nagadType = nType;
     s.rocketNumber = rNum; s.rocketType = rType;
     s.minDeposit = minDep;
+    s.minWithdraw = minWd;
     store.set("settings", s);
-    toast("✅ বিকাশ, নগদ ও রকেট সেটিংস সেভ হয়েছে!");
+    toast("✅ পেমেন্ট সেটিংস সেভ হয়েছে!");
   }
 });
 
@@ -1317,6 +1423,116 @@ $("depositsTbody").addEventListener("click", function(e){
   if(rejBtn){
     rejBtn.disabled = true;
     handleDepositDecision(rejBtn.getAttribute("data-dep-reject"), false);
+  }
+});
+
+/* ================= withdraw actions ================= */
+$("wdFilterBar").addEventListener("click", function(e){
+  var btn = e.target.closest("[data-wd-filter]");
+  if(!btn) return;
+  wdFilter = btn.getAttribute("data-wd-filter");
+  document.querySelectorAll("#wdFilterBar button").forEach(function(b){
+    b.classList.toggle("on", b === btn);
+  });
+  renderWithdraws();
+});
+
+function handleWithdrawDecision(reqId, approve){
+  var req = withdrawRequests.find(function(r){ return String(r._id) === String(reqId); });
+  if(!req) return;
+  if(String(req.status || "pending").toLowerCase() !== "pending"){
+    toast("এই উইথড্র রিকোয়েস্টটি আগেই প্রসেস করা হয়েছে।");
+    return;
+  }
+  var amt = Math.max(0, Math.round(Number(req.amount) || 0));
+  var newStatus = approve ? "approved" : "rejected";
+
+  if(fbReady && db){
+    db.collection("withdrawRequests").doc(req._id).update({
+      status: newStatus,
+      processedAt: firebase.firestore.FieldValue.serverTimestamp()
+    }).then(function(){
+      if(!approve && amt > 0){
+        db.collection("users").doc(req.uid).update({
+          balance: firebase.firestore.FieldValue.increment(amt),
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }).catch(function(err){ toast("রিফান্ড ত্রুটি: " + err.message); });
+        db.collection("winLogs").add({
+          uid: req.uid,
+          game: "↩️ উইথড্র রিফান্ড",
+          bet: 0,
+          result: (req.method || "bKash") + " বাতিল — কয়েন ফেরত",
+          win: amt,
+          timeText: new Date().toLocaleString("bn-BD"),
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        }).catch(function(){});
+      }else if(approve && amt > 0){
+        db.collection("winLogs").add({
+          uid: req.uid,
+          game: "💸 " + (req.method || "bKash") + " উইথড্র",
+          bet: amt,
+          result: "পেমেন্ট সম্পন্ন (" + (req.accountNumber || "") + ")",
+          win: 0,
+          timeText: new Date().toLocaleString("bn-BD"),
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        }).catch(function(){});
+      }
+      toast(approve ? "✅ উইথড্র সম্পন্ন চিহ্নিত হয়েছে!" : "❌ উইথড্র বাতিল ও " + fmt(amt) + " কয়েন রিফান্ড হয়েছে!");
+    }).catch(function(err){
+      toast("ত্রুটি: " + err.message);
+    });
+  }else{
+    var all = store.get("withdrawRequests", []);
+    all.forEach(function(item){
+      if(String(item._id) === String(reqId)) item.status = newStatus;
+    });
+    store.set("withdrawRequests", all);
+
+    if(!approve && amt > 0){
+      var rawUsers = store.get("localUsers", {});
+      var targetEmail = null;
+      if(req.email && rawUsers[req.email]) targetEmail = req.email;
+      else Object.keys(rawUsers).forEach(function(em){ if(rawUsers[em].uid === req.uid) targetEmail = em; });
+      if(targetEmail && rawUsers[targetEmail]){
+        rawUsers[targetEmail].balance = (Number(rawUsers[targetEmail].balance) || 0) + amt;
+        store.set("localUsers", rawUsers);
+        if(store.get("localUserEmail","") === targetEmail) store.set("balance", rawUsers[targetEmail].balance);
+      }
+    }
+    var logs = store.get("winLogs", []);
+    logs.unshift({
+      uid: req.uid,
+      game: approve ? ("💸 " + (req.method || "bKash") + " উইথড্র") : "↩️ উইথড্র রিফান্ড",
+      bet: approve ? amt : 0,
+      result: approve ? ("পেমেন্ট সম্পন্ন (" + (req.accountNumber || "") + ")") : "বাতিল — কয়েন ফেরত",
+      win: approve ? 0 : amt,
+      timeText: new Date().toLocaleString("bn-BD")
+    });
+    store.set("winLogs", logs.slice(0, 100));
+    loadLocalData();
+    toast(approve ? "✅ উইথড্র সম্পন্ন চিহ্নিত হয়েছে!" : "❌ উইথড্র বাতিল ও " + fmt(amt) + " কয়েন রিফান্ড হয়েছে!");
+  }
+}
+
+$("withdrawsTbody").addEventListener("click", function(e){
+  var copyBtn = e.target.closest("[data-copy-num]");
+  if(copyBtn){
+    var num = copyBtn.getAttribute("data-copy-num");
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(num).then(function(){ toast("✅ নম্বর কপি হয়েছে: " + num); }).catch(function(){ toast("নম্বর: " + num); });
+    }else{ toast("নম্বর: " + num); }
+    return;
+  }
+  var appBtn = e.target.closest("[data-wd-approve]");
+  if(appBtn){
+    appBtn.disabled = true;
+    handleWithdrawDecision(appBtn.getAttribute("data-wd-approve"), true);
+    return;
+  }
+  var rejBtn = e.target.closest("[data-wd-reject]");
+  if(rejBtn){
+    rejBtn.disabled = true;
+    handleWithdrawDecision(rejBtn.getAttribute("data-wd-reject"), false);
   }
 });
 
