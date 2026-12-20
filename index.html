@@ -685,12 +685,14 @@ th{color:var(--gold);font-size:12.5px;letter-spacing:.4px}
    ইউজার প্যানেলের সাথে একই Firebase প্রজেক্টের তথ্য এখানে বসান
    ===================================================================== */
 var FIREBASE_CONFIG = {
-  apiKey: "YOUR_FIREBASE_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT_ID.appspot.com",
-  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyD-kKR06WwAvCc3WvRJd6NVPHFg90eVJpw",
+  authDomain: "new-gaems.firebaseapp.com",
+  databaseURL: "https://new-gaems-default-rtdb.firebaseio.com",
+  projectId: "new-gaems",
+  storageBucket: "new-gaems.firebasestorage.app",
+  messagingSenderId: "850985265345",
+  appId: "1:850985265345:web:5366b5e56b5c1817cb0c40",
+  measurementId: "G-DKRGL28BH3"
 };
 
 var LOCAL_ADMIN = { email: "admin@sonarcoin.com", pass: "admin123" };
@@ -1689,7 +1691,20 @@ $("adminLoginForm").addEventListener("submit", async function(e){
       await auth.signInWithEmailAndPassword(email, pass);
       enterDashboard();
     }catch(ex){
-      err.textContent = "ইমেইল বা পাসওয়ার্ড ভুল হয়েছে।";
+      var code = (ex && ex.code) || "";
+      if(code === "auth/operation-not-allowed"){
+        err.textContent = "Firebase-এ Email/Password লগইন চালু (Enable) করা নেই।";
+      }else if(code === "auth/user-not-found" || code === "auth/invalid-credential" || code === "auth/invalid-login-credentials"){
+        err.textContent = "Firebase Console → Authentication → Users-এ এই ইমেইল/পাসওয়ার্ড পাওয়া যায়নি (" + code + ")।";
+      }else if(code === "auth/wrong-password"){
+        err.textContent = "Firebase-এ দেওয়া পাসওয়ার্ডের সাথে মিলছে না (" + code + ")।";
+      }else if(code === "auth/network-request-failed"){
+        err.textContent = "নেটওয়ার্ক সমস্যা বা ব্রাউজার Firebase ব্লক করছে (" + code + ")।";
+      }else if(code === "auth/too-many-requests"){
+        err.textContent = "অনেকবার ভুল চেষ্টার কারণে সাময়িক ব্লক হয়েছে। একটু পরে চেষ্টা করুন।";
+      }else{
+        err.textContent = "লগইন ব্যর্থ: " + (code || (ex && ex.message) || "অজানা ত্রুটি");
+      }
     }finally{
       $("loginBtn").disabled = false;
     }
@@ -1724,7 +1739,7 @@ window.addEventListener("storage", function(){
 });
 
 if(fbReady && auth){
-  $("loginHint").textContent = "আপনার Firebase অ্যাডমিন ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।";
+  $("loginHint").innerHTML = "অ্যাডমিন লগইন — ইমেইল: <b>admin@sonarcoin.com</b> | পাসওয়ার্ড: <b>admin123</b><br><small>(Firebase Console → Authentication → Users-এ এই ইমেইল ও পাসওয়ার্ড তৈরি থাকতে হবে)</small>";
   auth.onAuthStateChanged(function(user){
     if(user) enterDashboard();
     else leaveDashboard();
