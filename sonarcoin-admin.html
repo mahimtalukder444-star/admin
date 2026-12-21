@@ -553,9 +553,44 @@ th{color:var(--gold);font-size:12.5px;letter-spacing:.4px}
           </table>
         </div>
       </div>
+          <div class="panel" style="margin-top:16px">
+        <div class="panel-head">
+          <h2>🎁 টার্নওভার ও রেফারেল (ইনভাইট লিংক) সেটিংস</h2>
+        </div>
+        <form id="refSettingsForm">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px">
+            <div class="field" style="margin-top:0">
+              <label for="turnoverMultInput">টার্নওভার গুণ (0 = বন্ধ)</label>
+              <input id="turnoverMultInput" type="number" min="0" step="0.5" value="1" placeholder="যেমন: 1" />
+            </div>
+            <div class="field" style="margin-top:0">
+              <label for="refEnabledSelect">রেফারেল সিস্টেম</label>
+              <select id="refEnabledSelect">
+                <option value="on">চালু</option>
+                <option value="off">বন্ধ</option>
+              </select>
+            </div>
+            <div class="field" style="margin-top:0">
+              <label for="refMinDepInput">রেফারের ন্যূনতম ডিপোজিট (৳)</label>
+              <input id="refMinDepInput" type="number" min="1" step="10" value="200" />
+            </div>
+            <div class="field" style="margin-top:0">
+              <label for="referrerBonusInput">রেফারকারী বোনাস (৳)</label>
+              <input id="referrerBonusInput" type="number" min="0" step="5" value="50" />
+            </div>
+            <div class="field" style="margin-top:0">
+              <label for="refereeBonusInput">নতুন বন্ধুর বোনাস (৳)</label>
+              <input id="refereeBonusInput" type="number" min="0" step="5" value="20" />
+            </div>
+          </div>
+          <p style="margin:8px 0 12px;font-size:12px;color:#94a3b8">
+            ডিফল্ট নিয়ম: বন্ধু প্রথমবার <b>200৳+</b> ডিপোজিট অ্যাপ্রুভ হলে রেফারকারী পাবে <b>50৳</b> ও নতুন বন্ধু পাবে <b>20৳</b>; ডিপোজিট ও বোনাসে <b>1× টার্নওভার</b> পূরণ হলেই উইথড্র চালু হবে।
+          </p>
+          <button type="submit" class="btn-primary">💾 টার্নওভার ও রেফারেল সেভ করুন</button>
+        </form>
+      </div>
     </div>
 
-    <!-- Withdraw Requests -->
     <div class="pane" id="pane-withdraws">
       <div class="panel">
         <div class="panel-head">
@@ -896,6 +931,20 @@ function compressLogoFile(file, cb){
   };
   reader.readAsDataURL(file);
 }
+var refSettings = {
+  turnoverMultiplier: 1,
+  referralEnabled: true,
+  refMinDeposit: 200,
+  referrerBonus: 50,
+  refereeBonus: 20
+};
+function syncRefForm(){
+  if($("turnoverMultInput")) $("turnoverMultInput").value = refSettings.turnoverMultiplier;
+  if($("refEnabledSelect")) $("refEnabledSelect").value = refSettings.referralEnabled ? "on" : "off";
+  if($("refMinDepInput")) $("refMinDepInput").value = refSettings.refMinDeposit;
+  if($("referrerBonusInput")) $("referrerBonusInput").value = refSettings.referrerBonus;
+  if($("refereeBonusInput")) $("refereeBonusInput").value = refSettings.refereeBonus;
+}
 function methodBn(m){
   if(m === "Nagad") return "নগদ";
   if(m === "Rocket") return "রকেট";
@@ -991,6 +1040,13 @@ function loadLocalData(){
   paymentSettings.nagadLogo = String(settings.nagadLogo || "");
   paymentSettings.rocketLogo = String(settings.rocketLogo || "");
   paymentSettings.withdrawLogo = String(settings.withdrawLogo || "");
+  var rStg = store.get("refSettings", {});
+  if(rStg.turnoverMultiplier !== undefined) refSettings.turnoverMultiplier = Math.max(0, Number(rStg.turnoverMultiplier));
+  if(rStg.referralEnabled !== undefined) refSettings.referralEnabled = !!rStg.referralEnabled;
+  if(rStg.refMinDeposit !== undefined) refSettings.refMinDeposit = Math.max(1, Number(rStg.refMinDeposit));
+  if(rStg.referrerBonus !== undefined) refSettings.referrerBonus = Math.max(0, Number(rStg.referrerBonus));
+  if(rStg.refereeBonus !== undefined) refSettings.refereeBonus = Math.max(0, Number(rStg.refereeBonus));
+  syncRefForm();
   syncPaymentForm();
   renderAll();
 }
@@ -1033,6 +1089,18 @@ function startListeners(){
         paymentSettings.rocketLogo = String(d.rocketLogo || "");
         paymentSettings.withdrawLogo = String(d.withdrawLogo || "");
         syncPaymentForm();
+      }
+    }, function(){});
+
+    db.collection("settings").doc("referral").onSnapshot(function(doc){
+      if(doc.exists){
+        var d = doc.data();
+        refSettings.turnoverMultiplier = Math.max(0, Number(d.turnoverMultiplier !== undefined ? d.turnoverMultiplier : 1));
+        refSettings.referralEnabled = d.referralEnabled !== false;
+        refSettings.refMinDeposit = Math.max(1, Number(d.refMinDeposit || 200));
+        refSettings.referrerBonus = Math.max(0, Number(d.referrerBonus !== undefined ? d.referrerBonus : 50));
+        refSettings.refereeBonus = Math.max(0, Number(d.refereeBonus !== undefined ? d.refereeBonus : 20));
+        syncRefForm();
       }
     }, function(){});
 
@@ -1147,6 +1215,20 @@ function renderKPIs(){
   }
 }
 
+function userTurnoverBadge(uid){
+  var u = usersList.find(function(x){ return String(x.uid) === String(uid); }) || {};
+  var mult = Math.max(0, Number(refSettings.turnoverMultiplier || 0));
+  var req = Math.max(0, Math.round(Number(u.turnoverRequired || 0)));
+  var done = Math.max(0, Math.round(Number(u.turnoverDone || 0)));
+  var rem = mult > 0 ? Math.max(0, req - done) : 0;
+  if(mult <= 0 || req <= 0){
+    return '<div style="margin-top:3px;font-size:11px;color:#4ade80;font-weight:700">টার্নওভার: ✅ বাকি 0</div>';
+  }
+  if(rem > 0){
+    return '<div style="margin-top:3px;font-size:11px;color:#fbbf24;font-weight:700">টার্নওভার বাকি: 🪙'+fmt(rem)+' ('+fmt(done)+'/'+fmt(req)+')</div>';
+  }
+  return '<div style="margin-top:3px;font-size:11px;color:#4ade80;font-weight:700">টার্নওভার: ✅ পূরণ ('+fmt(done)+'/'+fmt(req)+')</div>';
+}
 function renderWithdraws(){
   var tb = $("withdrawsTbody");
   if(!tb) return;
@@ -1168,7 +1250,7 @@ function renderWithdraws(){
         '</div>'
       : '<span style="color:var(--muted);font-size:12.5px">সম্পন্ন</span>';
     return '<tr>'+
-      '<td><span class="uid-chip">'+esc(r.uid)+'</span><br><small style="color:var(--muted)">'+esc(r.name||r.email||"")+'</small></td>'+
+      '<td><span class="uid-chip">'+esc(r.uid)+'</span><br><small style="color:var(--muted)">'+esc(r.name||r.email||"")+'</small>'+userTurnoverBadge(r.uid)+'</td>'+
       '<td><span class="method-pill '+mKey+'">'+methodBn(mKey)+'</span></td>'+
       '<td class="bal-val">🪙 '+fmt(r.amount)+'৳</td>'+
       '<td><span class="uid-chip">'+esc(r.accountNumber||"—")+'</span> <button type="button" class="btn-sm" data-copy-num="'+esc(r.accountNumber||"")+'">কপি</button></td>'+
@@ -1312,7 +1394,7 @@ function renderUsers(){
       '<td><span class="uid-chip">'+esc(u.uid)+'</span></td>'+
       '<td>'+esc(u.name)+'</td>'+
       '<td>'+esc(u.email)+'</td>'+
-      '<td class="bal-val">🪙 '+fmt(u.balance)+'</td>'+
+      '<td class="bal-val">🪙 '+fmt(u.balance)+userTurnoverBadge(u.uid)+'</td>'+
       '<td><button class="btn-sm orange" data-edit-user="'+esc(u.uid)+'">ব্যালেন্স পরিবর্তন</button></td>'+
     '</tr>';
   }).join("");
@@ -1497,9 +1579,36 @@ function handleDepositDecision(reqId, approve){
       processedAt: firebase.firestore.FieldValue.serverTimestamp()
     }).then(function(){
       if(approve && amt > 0){
-        db.collection("users").doc(req.uid).update({
-          balance: firebase.firestore.FieldValue.increment(amt),
-          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        var tMult = Math.max(0, Number(refSettings.turnoverMultiplier || 0));
+        var depReqTurnover = Math.round(amt * tMult);
+        var uRef = db.collection("users").doc(req.uid);
+        uRef.get().then(function(uSnap){
+          var uData = uSnap.exists ? (uSnap.data() || {}) : {};
+          var upd = {
+            balance: firebase.firestore.FieldValue.increment(amt),
+            turnoverRequired: firebase.firestore.FieldValue.increment(depReqTurnover),
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          };
+          var refBy = uData.referredBy || req.referredBy || "";
+          if(refSettings.referralEnabled && refBy && refBy !== req.uid && !uData.referralRewarded && amt >= refSettings.refMinDeposit){
+            var rBonus = Math.max(0, Math.round(refSettings.referrerBonus || 0));
+            var fBonus = Math.max(0, Math.round(refSettings.refereeBonus || 0));
+            upd.referralRewarded = true;
+            if(fBonus > 0){
+              upd.balance = firebase.firestore.FieldValue.increment(amt + fBonus);
+              upd.turnoverRequired = firebase.firestore.FieldValue.increment(depReqTurnover + Math.round(fBonus * tMult));
+            }
+            if(rBonus > 0){
+              db.collection("users").doc(refBy).update({
+                balance: firebase.firestore.FieldValue.increment(rBonus),
+                turnoverRequired: firebase.firestore.FieldValue.increment(Math.round(rBonus * tMult)),
+                referralCount: firebase.firestore.FieldValue.increment(1),
+                referralEarnings: firebase.firestore.FieldValue.increment(rBonus),
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+              }).catch(function(){});
+            }
+          }
+          return uRef.update(upd);
         }).catch(function(err){ toast("ব্যালেন্স আপডেট ত্রুটি: " + err.message); });
 
         db.collection("winLogs").add({
@@ -1536,7 +1645,30 @@ function handleDepositDecision(reqId, approve){
         });
       }
       if(targetEmail && rawUsers[targetEmail]){
-        rawUsers[targetEmail].balance = (Number(rawUsers[targetEmail].balance) || 0) + amt;
+        var tMultL = Math.max(0, Number(refSettings.turnoverMultiplier || 0));
+        var curU = rawUsers[targetEmail];
+        curU.balance = (Number(curU.balance) || 0) + amt;
+        curU.turnoverRequired = (Number(curU.turnoverRequired) || 0) + Math.round(amt * tMultL);
+        var refByL = curU.referredBy || req.referredBy || "";
+        if(refSettings.referralEnabled && refByL && refByL !== req.uid && !curU.referralRewarded && amt >= refSettings.refMinDeposit){
+          var rBL = Math.max(0, Math.round(refSettings.referrerBonus || 0));
+          var fBL = Math.max(0, Math.round(refSettings.refereeBonus || 0));
+          curU.referralRewarded = true;
+          if(fBL > 0){
+            curU.balance += fBL;
+            curU.turnoverRequired += Math.round(fBL * tMultL);
+          }
+          if(rBL > 0){
+            Object.keys(rawUsers).forEach(function(em){
+              if(rawUsers[em].uid === refByL){
+                rawUsers[em].balance = (Number(rawUsers[em].balance) || 0) + rBL;
+                rawUsers[em].turnoverRequired = (Number(rawUsers[em].turnoverRequired) || 0) + Math.round(rBL * tMultL);
+                rawUsers[em].referralCount = (Number(rawUsers[em].referralCount) || 0) + 1;
+                rawUsers[em].referralEarnings = (Number(rawUsers[em].referralEarnings) || 0) + rBL;
+              }
+            });
+          }
+        }
         store.set("localUsers", rawUsers);
         if(store.get("localUserEmail","") === targetEmail){
           store.set("balance", rawUsers[targetEmail].balance);
@@ -2221,6 +2353,31 @@ if(fbReady && auth){
   });
 }else if(store.get("adminSession", false)){
   enterDashboard();
+}
+if($("refSettingsForm")){
+  $("refSettingsForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    refSettings.turnoverMultiplier = Math.max(0, Number($("turnoverMultInput").value || 0));
+    refSettings.referralEnabled = $("refEnabledSelect").value === "on";
+    refSettings.refMinDeposit = Math.max(1, Math.round(Number($("refMinDepInput").value || 200)));
+    refSettings.referrerBonus = Math.max(0, Math.round(Number($("referrerBonusInput").value || 0)));
+    refSettings.refereeBonus = Math.max(0, Math.round(Number($("refereeBonusInput").value || 0)));
+    if(fbReady && db){
+      db.collection("settings").doc("referral").set({
+        turnoverMultiplier: refSettings.turnoverMultiplier,
+        referralEnabled: refSettings.referralEnabled,
+        refMinDeposit: refSettings.refMinDeposit,
+        referrerBonus: refSettings.referrerBonus,
+        refereeBonus: refSettings.refereeBonus,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true }).then(function(){
+        toast("✅ টার্নওভার ও রেফারেল সেটিংস ইউজার প্যানেলে আপডেট হয়েছে!");
+      }).catch(function(err){ toast("ত্রুটি: " + err.message); });
+    }else{
+      store.set("refSettings", Object.assign({}, refSettings));
+      toast("✅ টার্নওভার ও রেফারেল সেটিংস সেভ হয়েছে!");
+    }
+  });
 }
 </script>
 </body>
