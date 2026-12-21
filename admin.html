@@ -372,6 +372,7 @@ th{color:var(--gold);font-size:12.5px;letter-spacing:.4px}
   <nav class="tabs" id="tabBar">
     <button data-pane="overview" class="on">📊 ড্যাশবোর্ড</button>
     <button data-pane="deposits">💰 ডিপোজিট <span class="tab-badge" id="depPendingBadge">0</span></button>
+    <button data-pane="depbonus">🎉 ডিপোজিট বোনাস</button>
     <button data-pane="withdraws">💸 উইথড্র <span class="tab-badge" id="wdPendingBadge">0</span></button>
     <button data-pane="turnover">🎯 টার্নওভার</button>
     <button data-pane="games">🎮 গেম কন্ট্রোল</button>
@@ -412,35 +413,6 @@ th{color:var(--gold);font-size:12.5px;letter-spacing:.4px}
 
     <!-- Deposits & bKash Settings -->
     <div class="pane" id="pane-deposits">
-          <div class="panel" style="margin-bottom:14px;border:1px solid rgba(255,210,63,.45)">
-        <div class="panel-head">
-          <h2>🎉 প্রথম ডিপোজিট বোনাস (ফিক্সড টাকা)</h2>
-        </div>
-        <form id="firstDepBonusForm">
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px">
-            <div class="field" style="margin-top:0">
-              <label for="fdEnabledSelect">বোনাস সিস্টেম</label>
-              <select id="fdEnabledSelect">
-                <option value="on">চালু</option>
-                <option value="off">বন্ধ</option>
-              </select>
-            </div>
-            <div class="field" style="margin-top:0">
-              <label for="fdMinInput">ন্যূনতম প্রথম ডিপোজিট (৳)</label>
-              <input id="fdMinInput" type="number" min="1" step="10" value="200" placeholder="যেমন: 200" />
-            </div>
-            <div class="field" style="margin-top:0">
-              <label for="fdBonusInput">ফিক্সড বোনাস পরিমাণ (৳)</label>
-              <input id="fdBonusInput" type="number" min="0" step="5" value="50" placeholder="যেমন: 50 / 100 / 200" />
-            </div>
-          </div>
-          <p style="margin:8px 0 12px;font-size:12px;color:#94a3b8">
-            ইউজারের প্রথম ডিপোজিট অ্যাপ্রুভ হলে যদি পরিমাণ ন্যূনতম শর্ত পূরণ করে, তাহলে ঠিক এই ফিক্সড বোনাস (<code>%</code> নয়) অটোমেটিক তার ব্যালেন্সে যোগ হবে এবং ডিপোজিট পেজেও দেখাবে।
-          </p>
-          <button type="submit" class="btn-primary">💾 প্রথম ডিপোজিট বোনাস সেভ করুন</button>
-        </form>
-      </div>
-
       <div class="panel">
         <div class="panel-head">
           <h2>💰 পেমেন্ট মাধ্যম সেটিংস (বিকাশ, নগদ ও রকেট)</h2>
@@ -582,6 +554,43 @@ th{color:var(--gold);font-size:12.5px;letter-spacing:.4px}
             <tbody id="depositsTbody"></tbody>
           </table>
         </div>
+      </div>
+    </div>
+
+    <!-- First Deposit Bonus Tab -->
+    <div class="pane" id="pane-depbonus">
+      <div class="panel" style="border:1px solid rgba(255,210,63,.45)">
+        <div class="panel-head">
+          <h2>🎉 প্রথম ডিপোজিট বোনাস সেটিংস</h2>
+        </div>
+        <form id="firstDepBonusForm">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px">
+            <div class="field" style="margin-top:0">
+              <label for="fdEnabledSelect">বোনাস সিস্টেম</label>
+              <select id="fdEnabledSelect">
+                <option value="on">চালু</option>
+                <option value="off">বন্ধ</option>
+              </select>
+            </div>
+            <div class="field" style="margin-top:0">
+              <label for="fdTypeSelect">বোনাসের ধরন</label>
+              <select id="fdTypeSelect">
+                <option value="percent">শতাংশ (%)</option>
+                <option value="fixed">ফিক্সড টাকা (৳)</option>
+              </select>
+            </div>
+            <div class="field" style="margin-top:0">
+              <label for="fdMinInput">ন্যূনতম প্রথম ডিপোজিট (৳)</label>
+              <input id="fdMinInput" type="number" min="1" step="10" value="200" placeholder="যেমন: 200" />
+            </div>
+            <div class="field" style="margin-top:0">
+              <label for="fdBonusInput" id="fdBonusLabel">বোনাস শতাংশ (%)</label>
+              <input id="fdBonusInput" type="number" min="0" step="1" value="10" placeholder="যেমন: 10 বা 15" />
+            </div>
+          </div>
+          <div id="fdPreviewLine" style="margin:10px 0 12px;padding:9px 12px;border-radius:10px;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.35);font-size:12.5px;font-weight:700;color:#a7f3d0"></div>
+          <button type="submit" class="btn-primary">💾 ডিপোজিট বোনাস সেভ করুন</button>
+        </form>
       </div>
     </div>
 
@@ -947,8 +956,9 @@ var paymentSettings = {
   minDeposit: 100,
   minWithdraw: 100,
   firstDepEnabled: true,
+  firstDepBonusType: "percent",
   firstDepMinAmount: 200,
-  firstDepBonus: 50
+  firstDepBonus: 10
 };
 function renderPayLogoPrevs(){
   [
@@ -1042,6 +1052,8 @@ function syncPaymentForm(){
   if($("minDepInput")) $("minDepInput").value = paymentSettings.minDeposit || 100;
   if($("minWdInput")) $("minWdInput").value = paymentSettings.minWithdraw || 100;
   if($("fdEnabledSelect")) $("fdEnabledSelect").value = paymentSettings.firstDepEnabled ? "on" : "off";
+  if($("fdTypeSelect")) $("fdTypeSelect").value = paymentSettings.firstDepBonusType === "fixed" ? "fixed" : "percent";
+  updateFdPreview();
   if($("fdMinInput")) $("fdMinInput").value = paymentSettings.firstDepMinAmount || 200;
   if($("fdBonusInput")) $("fdBonusInput").value = paymentSettings.firstDepBonus !== undefined ? paymentSettings.firstDepBonus : 50;
   renderPayLogoPrevs();
@@ -1093,6 +1105,7 @@ function loadLocalData(){
   paymentSettings.rocketLogo = String(settings.rocketLogo || "");
   paymentSettings.withdrawLogo = String(settings.withdrawLogo || "");
   paymentSettings.firstDepEnabled = settings.firstDepEnabled !== false;
+  paymentSettings.firstDepBonusType = settings.firstDepBonusType === "fixed" ? "fixed" : "percent";
   paymentSettings.firstDepMinAmount = Math.max(1, Number(settings.firstDepMinAmount || 200));
   paymentSettings.firstDepBonus = Math.max(0, Number(settings.firstDepBonus !== undefined ? settings.firstDepBonus : 50));
   var rStg = store.get("refSettings", {});
@@ -1144,6 +1157,7 @@ function startListeners(){
         paymentSettings.rocketLogo = String(d.rocketLogo || "");
         paymentSettings.withdrawLogo = String(d.withdrawLogo || "");
         paymentSettings.firstDepEnabled = d.firstDepEnabled !== false;
+        paymentSettings.firstDepBonusType = d.firstDepBonusType === "fixed" ? "fixed" : "percent";
         paymentSettings.firstDepMinAmount = Math.max(1, Number(d.firstDepMinAmount || 200));
         paymentSettings.firstDepBonus = Math.max(0, Number(d.firstDepBonus !== undefined ? d.firstDepBonus : 50));
         syncPaymentForm();
@@ -1676,7 +1690,7 @@ function handleDepositDecision(reqId, approve){
           };
           var fdExtra = 0;
           if(paymentSettings.firstDepEnabled && !uData.firstDepositRewarded && amt >= (paymentSettings.firstDepMinAmount || 200)){
-            fdExtra = Math.max(0, Math.round(Number(paymentSettings.firstDepBonus || 0)));
+            fdExtra = paymentSettings.firstDepBonusType === "fixed" ? Math.max(0, Math.round(Number(paymentSettings.firstDepBonus || 0))) : Math.max(0, Math.round(amt * (Number(paymentSettings.firstDepBonus || 0) / 100)));
             upd.firstDepositRewarded = true;
             if(fdExtra > 0){
               upd.balance = firebase.firestore.FieldValue.increment(amt + fdExtra);
@@ -1744,7 +1758,7 @@ function handleDepositDecision(reqId, approve){
         curU.balance = (Number(curU.balance) || 0) + amt;
         curU.turnoverRequired = (Number(curU.turnoverRequired) || 0) + Math.round(amt * tMultL);
         if(paymentSettings.firstDepEnabled && !curU.firstDepositRewarded && amt >= (paymentSettings.firstDepMinAmount || 200)){
-          var fdL = Math.max(0, Math.round(Number(paymentSettings.firstDepBonus || 0)));
+          var fdL = paymentSettings.firstDepBonusType === "fixed" ? Math.max(0, Math.round(Number(paymentSettings.firstDepBonus || 0))) : Math.max(0, Math.round(amt * (Number(paymentSettings.firstDepBonus || 0) / 100)));
           curU.firstDepositRewarded = true;
           if(fdL > 0){
             curU.balance += fdL;
@@ -2511,29 +2525,55 @@ if($("turnoverTbody")){
     }
   });
 }
+function updateFdPreview(){
+  var typeEl = $("fdTypeSelect"), lbl = $("fdBonusLabel"), prev = $("fdPreviewLine");
+  var t = typeEl ? typeEl.value : (paymentSettings.firstDepBonusType || "percent");
+  if(lbl) lbl.textContent = t === "fixed" ? "ফিক্সড বোনাস পরিমাণ (৳)" : "বোনাস শতাংশ (%)";
+  if(!prev) return;
+  var en = $("fdEnabledSelect") ? $("fdEnabledSelect").value === "on" : paymentSettings.firstDepEnabled;
+  var minA = Math.max(1, Math.round(Number(($("fdMinInput") && $("fdMinInput").value) || paymentSettings.firstDepMinAmount || 200)));
+  var bonA = Math.max(0, Number(($("fdBonusInput") && $("fdBonusInput").value) || paymentSettings.firstDepBonus || 0));
+  if(!en || bonA <= 0){
+    prev.textContent = "ℹ️ প্রথম ডিপোজিট বোনাস বর্তমানে বন্ধ আছে।";
+    return;
+  }
+  if(t === "fixed"){
+    prev.textContent = "উদাহরণ: " + fmt(minA) + "৳ বা তার বেশি ডিপোজিটে ফিক্সড +" + fmt(Math.round(bonA)) + "৳ বোনাস পাবে (মোট " + fmt(minA + Math.round(bonA)) + "৳)।";
+  }else{
+    var ex1 = Math.round(500 * bonA / 100), ex2 = Math.round(1000 * bonA / 100);
+    prev.textContent = "উদাহরণ (" + bonA + "%): ৫০০৳ ডিপোজিটে +" + fmt(ex1) + "৳ (মোট " + fmt(500+ex1) + "৳) • ১০০০৳ ডিপোজিটে +" + fmt(ex2) + "৳ (মোট " + fmt(1000+ex2) + "৳)।";
+  }
+}
+["fdEnabledSelect","fdTypeSelect","fdMinInput","fdBonusInput"].forEach(function(id){
+  var el = $(id); if(el){ el.addEventListener("input", updateFdPreview); el.addEventListener("change", updateFdPreview); }
+});
 if($("firstDepBonusForm")){
   $("firstDepBonusForm").addEventListener("submit", function(e){
     e.preventDefault();
     var en = $("fdEnabledSelect").value === "on";
+    var tp = $("fdTypeSelect").value === "fixed" ? "fixed" : "percent";
     var minA = Math.max(1, Math.round(Number($("fdMinInput").value || 200)));
-    var bonA = Math.max(0, Math.round(Number($("fdBonusInput").value || 0)));
+    var bonA = Math.max(0, Number($("fdBonusInput").value || 0));
     paymentSettings.firstDepEnabled = en;
+    paymentSettings.firstDepBonusType = tp;
     paymentSettings.firstDepMinAmount = minA;
     paymentSettings.firstDepBonus = bonA;
+    updateFdPreview();
     if(fbReady && db){
       db.collection("settings").doc("payment").set({
         firstDepEnabled: en,
+        firstDepBonusType: tp,
         firstDepMinAmount: minA,
         firstDepBonus: bonA,
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       }, { merge: true }).then(function(){
-        toast("✅ প্রথম ডিপোজিট বোনাস ইউজার প্যানেলে আপডেট হয়েছে!");
+        toast("✅ ডিপোজিট বোনাস ইউজার প্যানেলে আপডেট হয়েছে!");
       }).catch(function(err){ toast("ত্রুটি: " + err.message); });
     }else{
       var s = store.get("settings", {});
-      s.firstDepEnabled = en; s.firstDepMinAmount = minA; s.firstDepBonus = bonA;
+      s.firstDepEnabled = en; s.firstDepBonusType = tp; s.firstDepMinAmount = minA; s.firstDepBonus = bonA;
       store.set("settings", s);
-      toast("✅ প্রথম ডিপোজিট বোনাস সেভ হয়েছে!");
+      toast("✅ ডিপোজিট বোনাস সেভ হয়েছে!");
     }
   });
 }
